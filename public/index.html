@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=4, viewport-fit=cover">
+<meta name="theme-color" content="#0d1018">
+<title>P99 · System design survival</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='8' fill='%23131620'/%3E%3Cpath stroke='%23ff8353' stroke-width='4' fill='none' d='M3 21h9l5-12 7 22 5-10h8'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="cloud.css">
+<meta name="description" content="Can your infrastructure survive launch day? Play 15 system design challenges, manage live incidents and compete for a spot on the daily leaderboard.">
+</head>
+<body>
+<header>
+ <div class="bar">
+  <div class="brand" aria-label="P99"><svg viewBox="0 0 124 34" height="30" aria-hidden="true">
+   <path fill="none" stroke="currentColor" stroke-width="4.8" d="M0 19H8V14H12V8H16V3H17V14H21V23H25V31H26V24H30V18H39"/>
+   <g fill="#f6f7ff" fill-rule="evenodd"><path d="M48 3H67V7H71V19H67V23H55V31H48ZM55 9V17H64V9Z"/>
+   <path id="nine" d="M79 3H94V7H98V27H94V31H78V25H90V21H79V17H75V7H79ZM82 9V15H91V9Z"/><use href="#nine" x="26"/></g>
+  </svg></div>
+  <nav id="nav" aria-label="Game mode">
+   <button data-mode="campaign" class="active"><i data-icon="flag"></i><span>Campaign</span></button>
+   <button data-mode="daily"><i data-icon="calendar"></i><span>Daily challenge</span></button>
+   <button data-mode="sandbox"><i data-icon="box"></i><span>Sandbox</span></button>
+  </nav>
+  <div class="header-tools">
+   <button id="scores" title="Leaderboard" aria-label="Leaderboard"><i data-icon="trophy"></i><span>Leaderboard</span></button>
+   <b class="sep"></b>
+   <button id="sound" class="icon-btn" title="Toggle sound" aria-label="Toggle sound"></button>
+   <button id="help" class="icon-btn" title="How to play (?)" aria-label="How to play"><i data-icon="help"></i></button>
+   <button id="account" aria-label="Sign in">Sign in</button>
+  </div>
+ </div>
+</header>
+<main>
+ <section class="console">
+  <button id="mini"><i data-icon="flag"></i><b id="smallTitle"></b><span id="smallGoal"></span><i data-icon="down"></i></button>
+  <section class="metrics panel" id="metrics" aria-label="Live metrics"></section>
+  <section class="panel stage">
+   <div id="board">
+    <div class="boardMenu">
+     <div class="tools cluster" id="tools">
+      <button class="active" data-tool="move" title="Select and move (V)" aria-label="Select and move"><i data-icon="pointer"></i></button>
+      <button data-tool="link" title="Connect two nodes (C)" aria-label="Connect two nodes"><i data-icon="route"></i></button>
+      <button data-tool="remove" title="Remove component or connection (X)" aria-label="Remove component or connection"><i data-icon="trash"></i></button>
+     </div>
+     <div class="cluster">
+      <button id="undo" title="Undo build (⌘Z)" aria-label="Undo"><i data-icon="undo"></i></button>
+      <button id="redo" title="Redo build (⇧⌘Z)" aria-label="Redo"><i data-icon="redo"></i></button>
+     </div>
+     <div class="cluster" id="zoom">
+      <button id="out" title="Zoom out" aria-label="Zoom out"><i data-icon="minus"></i></button>
+      <button id="zoomText" title="Reset zoom">100%</button>
+      <button id="in" title="Zoom in" aria-label="Zoom in"><i data-icon="plus"></i></button>
+      <button id="fit" title="Fit network (F)" aria-label="Fit network"><i data-icon="fit"></i></button>
+     </div>
+    </div>
+    <div id="world">
+     <svg id="wires" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"></svg>
+     <div id="machines"></div>
+    </div>
+    <div id="notice" role="status"></div>
+    <div id="inspector" class="popover" hidden></div>
+    <div class="boardFooter">
+     <span class="mode" id="status"></span>
+     <button id="arrange" title="Arrange components without changing links"><i data-icon="layout"></i>Auto-layout</button>
+    </div>
+   </div>
+   <div id="transport">
+    <button class="primary" id="play"></button>
+    <button id="reset" class="icon-btn" title="Restart mission (R)" aria-label="Restart mission"><i data-icon="reset"></i></button>
+    <span id="now" class="clock">00:00</span>
+    <div id="timeline">
+     <div id="track"><div id="played"></div><div id="ticks"></div><b id="thumb"></b></div>
+     <input id="scrub" aria-label="Rewind simulation" type="range" min="0" max="60" step="1" value="0">
+    </div>
+    <span id="end" class="clock">01:00</span>
+    <div class="cluster" id="speeds"><button data-speed="1" class="active">1×</button><button data-speed="2">2×</button><button data-speed="4">4×</button></div>
+   </div>
+  </section>
+  <section class="panel deck">
+   <div class="deckHeading"><h2>Components</h2><span class="instructions">Drag onto the canvas or click to deploy</span>
+    <button id="auto" class="switch" role="switch" aria-checked="true" title="Auto-connect new components">Auto-link<b></b></button>
+   </div>
+   <div id="rack"></div>
+  </section>
+ </section>
+ <aside>
+  <section class="panel mission">
+   <div class="scene">
+    <canvas id="sky" width="212" height="92" aria-hidden="true"></canvas>
+    <button id="missionList" aria-label="Select mission"></button>
+   </div>
+   <div class="missionBody">
+    <div class="line"><h1 id="title"></h1><div id="difficulty"></div></div>
+    <p id="brief"></p>
+    <div class="rule"></div>
+    <div id="goals"></div>
+    <div id="hintText" hidden></div>
+    <button id="hint"><i data-icon="bulb"></i><span>Show hint</span><i data-icon="down"></i></button>
+   </div>
+  </section>
+  <section class="panel events">
+   <div class="line"><h2><i data-icon="terminal"></i>Event log</h2><button class="icon-btn" id="expand" title="Expand log" aria-label="Expand log"><i data-icon="expand"></i></button></div>
+   <div id="feed"></div>
+  </section>
+ </aside>
+</main>
+<div id="tip" role="tooltip" hidden></div>
+<dialog id="modal" aria-labelledby="dialogTitle"></dialog>
+<noscript>Enable JavaScript to play P99.</noscript>
+<script src="art.js"></script>
+<script src="engine.js"></script>
+<script src="levels.js"></script>
+<script src="sky.js"></script>
+<script src="icons.js"></script>
+<script src="rules.js"></script>
+<script src="passkeys.js"></script>
+<script src="sync.js"></script>
+<script src="cloud.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

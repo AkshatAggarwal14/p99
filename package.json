@@ -1,0 +1,26 @@
+{
+  "name": "p99-oncall",
+  "version": "2.0.0",
+  "description": "",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test test/*.test.mjs test/engine-tests.cjs && node test/playtest.cjs",
+    "setup": "wrangler d1 migrations apply DB --local",
+    "dev": "npm run build && wrangler dev --port 8787",
+    "deploy": "npm run build && wrangler deploy"
+  },
+  "keywords": [],
+  "author": "",
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "wrangler": "^4.173.1"
+  },
+  "dependencies": {
+    "@simplewebauthn/browser": "^13.3.0",
+    "@simplewebauthn/server": "^13.3.3"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=22.13"
+  }
+}

@@ -1,0 +1,157 @@
+/* P99 player and score dialogs. All dimensions use the game's existing grid. */
+.header-tools #account {
+  flex:none; gap:7px; height:35px; margin-left:6px; padding:0 11px;
+  font-size:13px; font-weight:610; border:1px solid #3a465c; border-radius:8px;
+  color:var(--fg); background:var(--card)
+}
+#account:hover { background:#263044; border-color:#586680 }
+#account .icon { width:16px; height:16px }
+#account span { max-width:109px; overflow:hidden; text-overflow:ellipsis }
+#account[data-session=player] { padding-left:5px }
+.pc-avatar {
+  display:grid; flex:none; width:42px; height:42px; place-items:center;
+  border-radius:9px; background:#0c121f; color:var(--soft);
+  border:1px solid #354359; padding:2px; shape-rendering:crispEdges
+}
+.pc-avatar .icon { shape-rendering:auto }
+#account .pc-avatar { width:24px; height:24px; padding:0; border:0; border-radius:4px }
+.pc-identity,.pc-name,.pc-board-tools,.pc-board-note,.pc-warning,#pcResultSync,.pc-achievements li {
+  display:flex; align-items:center
+}
+.pc-identity { gap:11px; min-width:0; padding:4px 0 1px }
+.pc-identity>div { min-width:0 }
+.pc-identity strong { display:block; font-weight:650; letter-spacing:-.35px; font-size:17px; overflow-wrap:anywhere }
+.pc-identity small { display:block; color:var(--soft); font-size:12.5px; margin-top:3px }
+.pc-name { gap:4px }
+.pc-name button { width:24px; height:24px }
+.pc-logout,.pc-back,.pc-remove { font-size:13px; color:var(--soft); gap:6px; padding-block:6px }
+.pc-logout { margin-left:auto }
+.pc-back { margin-bottom:9px; color:#b9c6dc }
+.pc-auth p,.pc-import p,.pc-edit p,.pc-delete p,.pc-share p,.pc-board p,.pc-message {
+  color:#b6c1d5; font-size:13px; line-height:1.54; margin:13px 0 0; overflow-wrap:anywhere
+}
+.pc-auth .pc-small { color:var(--gold); margin-top:8px }
+.pc-options { display:flex; gap:8px; flex-wrap:wrap; margin-top:15px }
+.pc-options button { flex:1 1 auto; padding:0 14px; font-size:13px }
+.pc-oauth { margin-top:8px }
+.pc-oauth button,.pc-import button { font-size:13px; height:37px; padding:0 12px }
+.pc-import button { margin-top:11px }
+.pc-edit label { display:block; font-size:14px; margin:5px 0 9px; font-weight:580 }
+.pc-edit #pcNickname { width:100%; font-size:16px; padding-inline:13px }
+.pc-edit p { margin-top:8px }
+.pc-edit .actions,.pc-delete .actions { margin-top:18px }
+.pc-danger { background:#592e3c; color:#ffd1d7; border-color:#9c4a59 }
+.pc-danger:hover:not(:disabled) { background:#753749 }
+.pc-warning {
+  align-items:baseline; margin-top:14px; font-size:13px; color:var(--gold);
+  gap:13px; line-height:1.5; overflow-wrap:anywhere
+}
+.pc-warning button,.pc-board-note button,#pcResultSync button,.pc-more {
+  color:var(--accent); font-weight:600; font-size:13px
+}
+.pc-message:empty { display:none }
+.pc-message,.pc-share .pc-message { color:var(--green); font-size:13px }
+.pc-stats {
+  display:grid; grid-template-columns:.9fr 1fr 1.1fr; gap:12px;
+  padding-top:19px; margin-top:19px; border-top:1px solid #323d50
+}
+.pc-stats div { color:var(--soft); font-size:12.5px; line-height:1.4 }
+.pc-stats b { display:block; color:var(--fg); font:600 19px/1.5 var(--mono); letter-spacing:-.6px; margin-top:3px }
+.pc-stats div:last-child b { color:var(--gold) }
+.pc-stats small { font:500 14px var(--mono); color:var(--soft) }
+.pc-progress { display:flex; gap:4px; margin:12px 0 23px }
+.pc-progress b { flex:1; height:5px; background:#344057; border-radius:2px }
+.pc-progress .lit { background:var(--green) }
+.pc-achievements .line { flex-wrap:wrap }
+.pc-achievements h2 small { font:500 12px var(--mono); color:var(--soft) }
+.pc-achievements .line span { font-size:12px; color:var(--soft) }
+.pc-achievements ul { padding:0; margin:7px 0 0; list-style:none }
+.pc-achievements li { gap:12px; padding-block:11px; color:#c3cde0; font-size:13px }
+.pc-achievements li+li { border-top:1px solid var(--line) }
+.pc-achievements .earned { color:var(--fg) }
+.pc-achievements b { font-weight:620; font-size:14px }
+.pc-achievements p { margin-top:3px; color:var(--soft); font-size:12.5px; line-height:1.45 }
+.pc-achievements li>span:last-child { margin-left:auto }
+.pc-medal {
+  display:grid; place-items:center; width:33px; height:33px; flex:none; border-radius:8px;
+  background:#242d3d; color:#95a4bf; border:1px solid #354257
+}
+.earned .pc-medal { color:var(--gold); background:#382f29; border-color:#6d5134 }
+.pc-remove { margin-top:12px; color:#f39ba6 }
+.pc-board-tools { gap:2px; background:#111723; padding:4px; border-radius:9px }
+.pc-board-tools button { flex:1; height:32px; font-size:13px; font-weight:580; border-radius:6px; color:#adb9d0 }
+.pc-board-tools button[aria-pressed=true] { color:var(--fg); background:#2a3549; box-shadow:0 1px 3px #0a0f1c }
+.pc-board-tools .icon-btn { flex:none; width:33px; margin-left:3px }
+.pc-board-results table {
+  border-spacing:0; border-collapse:collapse; table-layout:fixed;
+  width:100%; text-align:left; font-size:13px; margin-top:9px
+}
+.pc-board-results td,.pc-board-results th { padding:12px 4px; border-bottom:1px solid #303949 }
+.pc-board-results thead th { font-weight:500; font-size:12px; color:#a3b1c7; padding-block:10px }
+.pc-board-results thead th:first-child { width:46px }
+.pc-board-results thead th:nth-child(3) { width:84px; text-align:right }
+.pc-board-results thead th:last-child { width:81px; text-align:right }
+.pc-board-results tbody th { font-weight:570 }
+.pc-board-results tbody th span {
+  display:inline-block; vertical-align:middle; max-width:100%; overflow:hidden;
+  white-space:nowrap; text-overflow:ellipsis
+}
+.pc-board-results .pc-me th span { max-width:calc(100% - 32px) }
+.pc-board-results .pc-me { background:#58e6b50b }
+.pc-board-results .pc-me th,.pc-board-results .pc-me td:first-child { color:var(--green) }
+.pc-board-results .pc-me small { margin-left:5px; font-weight:510; vertical-align:middle }
+.pc-board-results td { font:500 12.5px var(--mono); text-align:right; color:#b1bfd5 }
+.pc-board-results td:first-child { text-align:left; padding-left:8px }
+.pc-board-results td:last-child { font-weight:650; color:var(--gold); font-size:14px }
+.pc-board-note { gap:16px; margin-top:14px; justify-content:space-between }
+.pc-board-note p { margin:0; font-size:12.5px; color:var(--soft) }
+.pc-more { width:100%; margin-top:10px; padding:7px }
+.pc-empty {
+  text-align:center; display:flex; align-items:center; flex-direction:column; gap:8px;
+  padding:26px 10px; border-bottom:1px solid var(--line); color:var(--soft)
+}
+.pc-empty .icon { color:var(--gold); margin-bottom:4px }
+.pc-empty b { color:var(--fg); font-weight:600; font-size:15px }
+.pc-empty p { margin:0 }
+.pc-empty button { margin-top:6px; font-size:13px; height:34px }
+#pcResultSync { justify-content:center; gap:6px; color:var(--soft); margin-top:16px; font-size:12px; flex-wrap:wrap }
+#pcResultSync button { font-size:12px }
+#pcResultSync .icon { color:var(--green) }
+#pcCard { display:block; width:100%; height:auto; border-radius:10px; border:1px solid #39455a }
+.pc-share .pc-options button { padding:0 10px }
+.pc-share .pc-back { margin:14px 0 0 }
+.pc-share textarea {
+  width:100%; font:13px/1.5 var(--mono); margin-top:8px; min-height:130px; color:var(--fg)
+}
+@media(max-width:1030px) and (min-width:611px), (max-width:372px) {
+  .header-tools #account { width:32px; height:32px; margin-left:2px; padding:0 }
+  .header-tools #account[data-session=player] { padding-left:0 }
+  #account span { display:none }
+}
+@media(max-width:610px) {
+  #account span { max-width:75px }
+  .header-tools #account { margin-left:1px }
+  .pc-options button { min-height:40px; padding:0 10px }
+  .pc-identity strong { font-size:15px }
+  .pc-stats { gap:6px }
+  .pc-stats div,.pc-achievements .line span { font-size:11.5px }
+  .pc-stats b { font-size:17px }
+  .pc-board-results thead th:first-child { width:37px }
+  .pc-board-results thead th:nth-child(3) { width:73px }
+  .pc-board-results thead th:last-child { width:68px }
+  .pc-board-results td,.pc-board-results td:last-child { font-size:12px }
+  .pc-board-results th,.pc-board-results td { padding-inline:2px }
+  .pc-board-results tbody th { font-size:12px }
+  .pc-board-tools button { font-size:12px }
+  .pc-logout { font-size:12px }
+  .pc-delete .actions button,.pc-edit .actions button { font-size:13px; padding-inline:12px }
+}
+@media(max-width:385px) {
+  .pc-board-tools button { font-size:11px }
+  .pc-stats div { font-size:10.5px }
+  .pc-stats b { font-size:15px }
+  .pc-logout .icon { display:none }
+  .pc-options button { flex-basis:100% }
+  .pc-board-results .pc-me small { display:none }
+  .pc-board-results .pc-me th span { max-width:100% }
+}

@@ -1,0 +1,10 @@
+node_modules/
+.wrangler/
+.dev.vars*
+.env*
+dist/
+test-artifacts/
+*.log
+wrangler.live.jsonc
+.DS_Store
+failure.png
