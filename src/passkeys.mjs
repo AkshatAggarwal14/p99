@@ -8,7 +8,7 @@ const encode=bytes=>btoa(String.fromCharCode(...bytes));
 const decode=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const cookie=(value,age)=>nonceName+'='+value+'; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age='+age;
 
-export async function passkeys(req,env,path,body){
+export async function passkeys(req,env,path,body,verifyFor=null){
   const url=new URL(req.url), rpID=url.hostname, db=env.DB;
   const kind=body.kind;
   if(!['login','register'].includes(kind)) return fail('Choose sign in or create a passkey.');
@@ -56,6 +56,9 @@ export async function passkeys(req,env,path,body){
       const updated=await db.prepare('UPDATE credentials SET count=? WHERE id=? AND count=? RETURNING id').bind(counter,stored.id,stored.count).first();
       if(!updated)return fail('Please sign in again.',401);
     }
+  }
+  if(verifyFor!==null){
+    return uid===verifyFor?Response.json({ok:true},{headers}):fail('Choose the passkey for this profile.',401)
   }
   const res=Response.json({ok:true},{headers});
   res.headers.append('Set-Cookie',cookie('',0));

@@ -37,6 +37,13 @@
   function init(hooks) {
     ui = hooks;
     $('account').onclick = () => profile();
+    // Do not restore password fields or one-time codes from the back/forward cache.
+    addEventListener('pagehide', () => {
+      if (active?.root.querySelector('.pc-password-form, #pcCodes')) {
+        active.root.closest('dialog')?.close();
+        clearProfile(active);
+      }
+    });
     refresh();
   }
   function refresh() {
@@ -97,37 +104,189 @@
       navigator.credentials?.get && navigator.credentials?.create;
     return `<div class="pc-auth">
       <p>Sign in to sync your progress. Your nickname and best scores will appear on the public leaderboard. Guest scores stay separate until you import them.</p>
-      ${passkey ? `<div class="pc-options">
-        <button class="primary" data-action="login">${icon('key')}Sign in with passkey</button>
+      ${s.passwords ? `<div class="pc-options pc-ways">
+        <button class="primary" data-action="passwordLogin">${icon('locked')}Sign in with password</button>
+        <button class="secondary" data-action="passwordRegister">Create account</button>
+      </div>` : ''}
+      ${passkey ? `<div class="pc-options ${s.passwords?'pc-ways pc-other':''}">
+        <button class="${s.passwords?'secondary':'primary'}" data-action="login">${icon('key')}Sign in with passkey</button>
         <button class="secondary" data-action="register">Create passkey</button>
       </div>` : '<p class="pc-small">Passkeys require HTTPS and a browser with passkey support.</p>'}
       ${providers.length ? '<div class="pc-options pc-oauth">'+providers.map(p=>'<button class="secondary" data-action="'+p+'">Continue with '+(p==='google'?'Google':'GitHub')+'</button>').join('')+'</div>' : ''}
+      ${s.passwords ? '<button class="pc-text-action" data-action="recover">Use a recovery code</button>' : ''}
     </div>`;
+  }
+  const passwordSteps = {
+    passwordLogin: {method:'login', title:'Sign in with password', button:'Sign in',
+      intro:'Use your private username to sign in. Your nickname is for the public leaderboard.'},
+    passwordRegister: {method:'register', title:'Create account', button:'Create account',
+      intro:'Your username stays private. P99 gives you a separate public nickname for your scores. If you already use a passkey, sign in first to add a password to that profile.'},
+    recover: {method:'recover', title:'Reset password', button:'Reset and sign in',
+      intro:'Enter a saved recovery code and choose a new password. This replaces all your previous codes.'},
+    addPassword: {method:'add', title:'Add a password', button:'Verify passkey and save',
+      intro:'Keep your passkey and add another way to sign in. Your device will ask you to verify your passkey.'},
+    changePassword: {method:'change', title:'Change password', button:'Change password',
+      intro:'This signs you out on other devices and replaces all your previous recovery codes.'},
+    newCode: {method:'rotate', title:'Replace recovery codes', button:'Replace codes',
+      intro:'Confirm your password to get five new recovery codes. Your old codes will stop working immediately.'}
+  };
+  function passwordSettings(user) {
+    if (!user.login) return user.provider==='passkey' ? `<div class="pc-credentials">
+      <button class="secondary" data-action="addPassword">${icon('locked')}Add a password</button>
+    </div>` : '';
+    return `<div class="pc-credentials">
+      <div>Private username <strong class="pc-login-name">${esc(user.login)}</strong></div>
+      <div class="pc-options">
+        <button class="secondary" data-action="changePassword">Change password</button>
+        <button class="secondary" data-action="newCode">Replace recovery codes</button>
+      </div>
+    </div>`;
+  }
+  function passwordForm(step,user) {
+    const {method,title,button,intro}=passwordSteps[step];
+    const signingIn=method==='login', changing=method==='change' || method==='rotate';
+    const create=method==='register' || method==='add';
+    const password=(id,name,label,autocomplete,help=false)=>`<label for="${id}">${label}</label>
+      <input id="${id}" type="password" name="${name}" data-private required autocomplete="${autocomplete}"
+        ${help?'aria-describedby="pcPasswordHelp"':''} spellcheck="false" autocapitalize="off" autocorrect="off">
+      ${help?'<small id="pcPasswordHelp">Use 15–128 characters. A phrase of several words works well.</small>':''}`;
+    return `<form class="pc-password-form" method="post" aria-label="${title}">
+      <button class="pc-back" type="button" data-action="main">${icon('back',14)}Player profile</button>
+      <p>${intro}</p>
+      ${changing ? `<input type="text" name="username" autocomplete="username" value="${esc(user.login)}" readonly hidden>` :
+        `<label for="pcUsername">Private username</label>
+        <input id="pcUsername" name="username" type="text" autocomplete="username" required
+          ${create?'aria-describedby="pcUserHelp"':''} autocapitalize="off" spellcheck="false" autocorrect="off">
+        ${create?'<small id="pcUserHelp">Use 3–24 letters, numbers, underscores or hyphens. You can’t change this later.</small>':''}`}
+      ${method==='recover' ? `<label for="pcCode">Recovery code</label>
+        <input id="pcCode" name="code" type="password" data-private required autocomplete="one-time-code"
+          spellcheck="false" autocapitalize="off" autocorrect="off">` : ''}
+      ${changing ? password('pcCurrent','current','Current password','current-password') : ''}
+      ${method==='rotate' ? '' : signingIn ? password('pcPassword','password','Password','current-password') :
+        password('pcPassword','password','New password','new-password',true)+password('pcConfirm','confirm','Confirm new password','new-password')}
+      <div class="pc-reveal">
+        <button type="button" aria-pressed="false" data-action="showPassword"><span>${ico('check',13)}</span>${method==='recover'?'Show code and passwords':signingIn || method==='rotate'?'Show password':'Show passwords'}</button>
+        ${signingIn?'<button type="button" class="pc-text-action" data-action="recover">Use a recovery code</button>':''}
+      </div>
+      <p class="pc-message" role="status" aria-live="polite"></p>
+      <button class="primary" id="pcSubmit" type="submit">${button} ${ico('arrow',16)}</button>
+      ${signingIn?'<button type="button" class="pc-text-action" data-action="passwordRegister">Create an account</button>':''}
+      ${step==='passwordRegister' || step==='recover'?'<button type="button" class="pc-text-action" data-action="passwordLogin">Sign in with password</button>':''}
+    </form>`;
+  }
+  function submitPassword(view,form) {
+    const method=passwordSteps[view.step].method;
+    const fields={};
+    const invalid=(input,text)=>{
+      input.setAttribute('aria-invalid','true');
+      input.focus();
+      message(view,text,true);
+    };
+    const find=id=>form.querySelector('#'+id);
+    const username=find('pcUsername'), current=find('pcCurrent'), code=find('pcCode');
+    const password=find('pcPassword'), confirm=find('pcConfirm');
+    if (username) {
+      fields.login=username.value.trim();
+      if (!/^[a-zA-Z0-9_-]{3,24}$/.test(fields.login)) return invalid(username,'Use 3–24 letters, numbers, underscores or hyphens.');
+    }
+    if (code) {
+      fields.code=code.value.trim();
+      if (!fields.code) return invalid(code,'Enter one of your saved recovery codes.');
+    }
+    if (current) fields.current=current.value;
+    if (password) {
+      fields.password=password.value;
+      const length=Array.from(fields.password.normalize('NFC')).length;
+      if (method!=='login' && (length<15 || length>128 || !fields.password.trim())) return invalid(password,'Use 15–128 characters for your new password.');
+      if (confirm && confirm.value!==fields.password) return invalid(confirm,'The passwords don’t match. Check both entries.');
+    }
+    perform(view,view.step,fields);
+  }
+  function clearProfile(view) {
+    if (!view) return;
+    view.root.replaceChildren();
+    view.root.onclick=view.root.onsubmit=view.root.oninput=null;
+    view.html='';
+    if (view===active) active=null;
+  }
+  function recoveryPanel(login) {
+    return `<div class="pc-issued">
+      <p>Save these codes in a password manager for <strong>${esc(login)}</strong>. Each code works once, and using one replaces the whole set.</p>
+      <p class="pc-once">You’ll only see these codes here. Keep them private.</p>
+      <div id="pcCodes" role="group" aria-label="New recovery codes"></div>
+      <div class="pc-options">
+        <button class="secondary" data-action="copyCodes">${ico('copy',16)}Copy codes</button>
+        <button class="primary" data-action="doneCodes">Done ${ico('check',16)}</button>
+      </div>
+    </div>`;
+  }
+  async function copyCodes(view) {
+    const group=view.root.querySelector('#pcCodes');
+    try {
+      await navigator.clipboard.writeText([...group.children].map(el=>el.textContent).join('\n'));
+      if (group.isConnected) message(view,'Codes copied. Save them somewhere private.');
+    } catch {
+      if (!group.isConnected) return;
+      const range=document.createRange();
+      range.selectNodeContents(group);
+      const selection=getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      message(view,'Use your device’s Copy command to copy the selected codes.');
+    }
   }
   function profile(back) {
     ui.openDialog('Player profile','<section id="cloudProfile"></section>');
     const view = active = {root:$('cloudProfile'),back,step:'main',pending:false};
+    const dialog=view.root.closest('dialog');
+    dialog.addEventListener('close',()=>clearProfile(view),{once:true});
+    view.root.oninput=e=>{
+      e.target.removeAttribute('aria-invalid');
+      if (!view.pending) message(view,'');
+    };
     view.root.onclick = e => {
-      const action = e.target.closest('[data-action]')?.dataset.action;
+      const button=e.target.closest('[data-action]');
+      const action=button?.dataset.action;
       if (!action || view.pending) return;
       const s = P99Sync.state();
+      if (action==='showPassword') {
+        const visible=button.getAttribute('aria-pressed')!=='true';
+        button.setAttribute('aria-pressed',String(visible));
+        view.root.querySelectorAll('[data-private]').forEach(el=>el.type=visible?'text':'password');
+        return;
+      }
+      if (action==='copyCodes') return copyCodes(view);
+      if (s.passwords && Object.hasOwn(passwordSteps,action)) {
+        const username=view.root.querySelector('#pcUsername')?.value;
+        view.step=action;
+        paintProfile(view);
+        dialog.scrollTop=0;
+        const login=view.root.querySelector('#pcUsername');
+        if (login && username) login.value=username;
+        (login || view.root.querySelector('#pcCurrent'))?.focus({preventScroll:true});
+        return;
+      }
       if (action==='back') return back();
       if (action==='google' || action==='github') {
         if (s.providers?.includes(action)) ui.guard(()=>location.assign('/api/auth/'+action));
         return;
       }
-      if (action==='edit' || action==='delete' || action==='main') {
-        view.step=action;
+      if (action==='edit' || action==='delete' || action==='main' || action==='doneCodes') {
+        view.step=action==='doneCodes'?'main':action;
         paintProfile(view);
+        dialog.scrollTop=0;
         if (action==='edit') { $('pcNickname').focus(); $('pcNickname').select(); }
         else if (action==='delete') view.root.querySelector('[data-action="main"]').focus();
+        else view.root.querySelector('button')?.focus({preventScroll:true});
         return;
       }
       perform(view,action);
     };
     view.root.onsubmit = e => {
       e.preventDefault();
-      if (view.pending || view.step!=='edit') return;
+      if (view.pending) return;
+      if (Object.hasOwn(passwordSteps,view.step)) return submitPassword(view,e.target);
+      if (view.step!=='edit') return;
       const name = $('pcNickname').value.trim();
       if (!/^[a-zA-Z0-9_-]{3,18}$/.test(name)) {
         message(view,'Use 3–18 letters, numbers, underscores or hyphens.',true);
@@ -142,18 +301,24 @@
     const status = view.root.querySelector('.pc-message');
     status.textContent = text;
     status.classList.toggle('red',bad);
+    if (bad) status.scrollIntoView({block:'nearest'});
   }
-  async function perform(view,action,name) {
+  async function perform(view,action,payload) {
     if (view.pending) return;
     const actions = {
       register:[()=>P99Sync.passkey('register'),'Follow your device’s prompt to create a passkey.','Account created.'],
       login:[()=>P99Sync.passkey('login'),'Choose a saved passkey on your device.','Signed in.'],
-      rename:[()=>P99Sync.rename(name),'Saving nickname…','Nickname updated.'],
+      rename:[()=>P99Sync.rename(payload),'Saving nickname…','Nickname updated.'],
       logout:[()=>P99Sync.logout(),'Signing out…','Signed out.'],
       import:[()=>P99Sync.importGuest(),'Checking guest replays…','Guest scores imported.'],
       retry:[()=>P99Sync.retry(),'Connecting…',''],
       remove:[()=>P99Sync.removeAccount(),'Deleting account…','Account deleted.']
     };
+    if (Object.hasOwn(passwordSteps,action)) {
+      const method=passwordSteps[action].method;
+      const status=method==='login' ? 'Signing in…' : method==='add' ? 'Verify your passkey on this device.' : 'Saving…';
+      actions[action]=[()=>P99Sync.password(method,payload),status,method==='login'?'Signed in.':''];
+    }
     if (!Object.hasOwn(actions,action)) return;
     const [run,pending,done] = actions[action];
     view.pending = true;
@@ -161,11 +326,33 @@
     buttons.forEach(b=>b.disabled=true);
     message(view,pending);
     try {
-      await run();
-      view.step='main';
-      if (view.root.isConnected) { paintProfile(view); message(view,done); }
+      const reply=await run();
+      if (active!==view || !view.root.isConnected || !view.root.closest('dialog')?.open) {
+        if (reply?.codes) ui.tell('Replace recovery codes in your profile to save a new set.',5000);
+        return;
+      }
+      const user=P99Sync.state().user;
+      if (reply?.codes?.length) {
+        view.userId=user?.id;
+        view.codeLogin=reply.login || user?.login || payload?.login || 'your account';
+        view.step='codes';
+        paintProfile(view);
+        // No code values in the render cache, analytics, URL or browser storage.
+        const group=view.root.querySelector('#pcCodes');
+        for (const value of reply.codes) {
+          const line=document.createElement('code');
+          line.textContent=value;
+          group.append(line);
+        }
+        view.root.querySelector('[data-action="copyCodes"]').focus({preventScroll:true});
+      } else {
+        view.step='main';
+        paintProfile(view);
+        message(view,done);
+      }
+      view.root.closest('dialog').scrollTop=0;
     } catch (error) {
-      if (view.root.isConnected) message(view,error?.message || 'Please try again.',true);
+      if (view===active && view.root.isConnected) message(view,error?.message || 'Please try again.',true);
     } finally {
       buttons.forEach(b=>b.disabled=false);
       view.pending = false;
@@ -175,13 +362,23 @@
 
   function paintProfile(view) {
     const s=P99Sync.state(), user=s.user;
+    if (view.step==='codes' && user?.login===view.codeLogin && view.root.querySelector('#pcCodes')) {
+      view.userId=user.id;
+      return;
+    }
     if (view.userId!==user?.id) view.step='main';
     view.userId=user?.id;
     const root=view.root;
     const focused=root.contains(document.activeElement) ? document.activeElement.dataset.action : null;
     const back=view.back ? '<button data-action="back" class="pc-back">'+icon('back',14)+'Back</button>' : '';
+    const step=passwordSteps[view.step];
+    $('dialogTitle').textContent=step?.title || (view.step==='codes'?'Save your recovery codes':'Player profile');
     let html;
-    if (view.step==='edit') {
+    if (step) {
+      html=passwordForm(view.step,user);
+    } else if (view.step==='codes') {
+      html=recoveryPanel(view.codeLogin);
+    } else if (view.step==='edit') {
       html=`<form class="pc-edit">
         <label for="pcNickname">Public nickname</label>
         <input id="pcNickname" autocomplete="nickname" required maxlength="18" value="${esc(user.name)}" autocapitalize="off" spellcheck="false" aria-describedby="pcNameHelp">
@@ -195,7 +392,7 @@
         <div class="actions"><button class="secondary" data-action="main">Cancel</button><button class="secondary pc-danger" data-action="remove">Delete permanently</button></div>
       </div>`;
     } else {
-      const provider=({github:'GitHub',google:'Google',passkey:'Passkey'})[user?.provider] || 'Account';
+      const provider=({github:'GitHub',google:'Google',passkey:'Passkey',password:'Password'})[user?.provider] || 'Account';
       const identity=user ? `
         ${portrait(user)}
         <div><div class="pc-name"><strong>${esc(user.name)}</strong><button class="icon-btn" data-action="edit" title="Edit nickname" aria-label="Edit nickname">${icon('edit',15)}</button></div>
@@ -204,6 +401,7 @@
         '<span class="pc-avatar">'+icon('player',24)+'</span><div><strong>Guest player</strong><small>Saved on this device</small></div>';
       html=`${back}<div class="pc-identity">${identity}</div>
         ${s.error || !s.online ? `<div class="pc-warning"><span>${esc(s.error || 'Offline. Connect to sync your scores.')}</span><button data-action="retry">Retry</button></div>` : ''}
+        ${user && s.passwords ? passwordSettings(user) : ''}
         ${user ? (s.guestCount>0 ? `<div class="pc-import">
           <p>${fmt(s.guestCount)} guest ${s.guestCount===1?'score is':'scores are'} available on this device. Import to publish your best scores under <b>${esc(user.name)}</b>.</p>
           <button data-action="import" class="secondary">${icon('download')}Import guest scores</button>
@@ -212,7 +410,7 @@
         ${progress(s.stats)}
         ${user ? '<button class="pc-remove" data-action="delete">'+ico('trash',14)+'Delete account</button>' : ''}`;
     }
-    if (view.step!=='main') html+='<p class="pc-message" role="status" aria-live="polite"></p>';
+    if (view.step!=='main' && !step) html+='<p class="pc-message" role="status" aria-live="polite"></p>';
     if (view.html===html) return;
     view.html=html;
     root.innerHTML=html;

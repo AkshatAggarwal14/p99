@@ -1,6 +1,6 @@
 # Deploy P99 on Cloudflare
 
-The [live game](https://p99-oncall-8605.akshataggarwal1411.workers.dev/) serves the board and API from a single origin. This guide sets up a separate installation. The Word [walkthrough](How-P99-works.docx) explains the design and includes a one-minute demo.
+The [live game](https://p99-oncall-8605.akshataggarwal1411.workers.dev/) serves the board and API from a single origin. This guide sets up a separate installation. The [animated HTML walkthrough](https://p99-oncall-8605.akshataggarwal1411.workers.dev/story) shows a real simulation and explains what GPT-6.3 Astra built. Open the notes below the player for more detail.
 
 ## Prepare a separate installation
 
@@ -24,10 +24,33 @@ npx wrangler deploy --config wrangler.live.jsonc
 
 Open the HTTPS address printed by Wrangler. Use the same hostname going forward because passkeys are specific to the relying party. Passkeys work without Google or GitHub credentials. The Worker stores public keys, hashed session tokens and expiring challenges. A session lasts up to 14 days.
 
+## Password sign-in
+
+Apply both SQL migrations. The second creates the password table and leaves existing profiles intact. The buttons appear only when the Worker has a `PASSWORD_PEPPER` secret. Passkeys and guest play work independently.
+
+For local testing, create a fresh local-only key once before starting Wrangler. This command refuses to overwrite an existing `.dev.vars`. If the file already exists, add a separate random key to it with a local editor.
+
+```sh
+node -e "require('node:fs').writeFileSync('.dev.vars','PASSWORD_PEPPER='+require('node:crypto').randomBytes(32).toString('hex')+'\n',{flag:'wx',mode:0o600})"
+```
+
+For a new live installation, generate a different random 32-byte value with a password manager, keep a protected backup and enter its 64 hexadecimal characters at the Wrangler prompt. Set it **once** after the first deployment.
+
+```sh
+npx wrangler secret put PASSWORD_PEPPER --config wrangler.live.jsonc
+```
+
+Losing or replacing the key disables existing passwords and recovery codes. Keep it out of Git and browser code. Do not rerun the secret command on routine deployments.
+
+The browser uses PBKDF2-SHA256 with 600,000 iterations and a username-specific salt. The resulting key acts as a password over HTTPS. Treat it as sensitive and never log request bodies. The Worker uses a random per-record salt and a separate HMAC key held outside D1 to verify that key. D1 stores the verifier and keyed digests of five random codes. Browser-side derivation means the server cannot enforce the original password length on custom clients. Passkeys remain the preferred option for phishing resistance.
+
+A player can add a password to an existing passkey profile after verifying that passkey. Changing a password, using a recovery code or generating replacement codes revokes the entire previous set and all existing sessions. The successful request creates a fresh session. A separate registration creates a separate account.
+
 ## Verify a release
 
 - Open the home page as a guest. The initial board has five components and costs $390.
 - Create a passkey using a test profile. Add one cache in Launch Day, then press Start. The result should be 60 healthy seconds, zero failures and 9,090 points.
+- If passwords are enabled, add a password to that test profile, sign out and sign back in by password. Check that the score is still there.
 - Open Leaderboard and select Global. Confirm the test nickname and score. Sign out and sign back in with the same passkey to check the saved replay.
 - If this is a throwaway profile, remove it in the profile dialog and remove the corresponding passkey from your password manager.
 

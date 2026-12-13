@@ -1,5 +1,6 @@
 import {oauth, currentUser, providers} from './auth.mjs';
 import {passkeys} from './passkeys.mjs';
+import {passwordApi,passwordsEnabled} from './password.mjs';
 import {verifyRun} from './verify.mjs';
 
 const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'};
@@ -30,14 +31,15 @@ async function readBody(request,limit){
   }catch{return null}
 }
 async function profile(db,user,env){
-  const common={today:day(),providers:providers(env),analytics:/^[0-9a-f]{32}$/i.test(env.WEB_ANALYTICS_TOKEN||'')?env.WEB_ANALYTICS_TOKEN:null};
+  const common={passwords:passwordsEnabled(env),today:day(),providers:providers(env),analytics:/^[0-9a-f]{32}$/i.test(env.WEB_ANALYTICS_TOKEN||'')?env.WEB_ANALYTICS_TOKEN:null};
   if(!user)return json({...common,user:null,runs:[],days:[]});
   // Only current daily replays need transferring. Historical winning dates retain streaks.
-  const [rows,days]=await db.batch([
+  const [rows,days,method]=await db.batch([
     db.prepare(selectRun+" WHERE user_id=? AND (challenge LIKE 'campaign-%' OR challenge=?)").bind(user.id,'daily-'+common.today),
-    db.prepare("SELECT substr(challenge,7) AS day FROM runs WHERE user_id=? AND win=1 AND challenge LIKE 'daily-%' ORDER BY challenge DESC").bind(user.id)
+    db.prepare("SELECT substr(challenge,7) AS day FROM runs WHERE user_id=? AND win=1 AND challenge LIKE 'daily-%' ORDER BY challenge DESC").bind(user.id),
+    db.prepare("SELECT login FROM password_logins WHERE user_id=?").bind(user.id)
   ]);
-  return json({...common,user:userInfo(user),runs:rows.results.map(unpack),days:days.results.map(r=>r.day)})
+  return json({...common,user:{...userInfo(user),login:method.results[0]?.login??null},runs:rows.results.map(unpack),days:days.results.map(r=>r.day)})
 }
 async function rankings(db,key,user){
   if(key!=='overall'&&!/^campaign-(?:[1-9]|1[0-5])$/.test(key)&&key!=='daily-'+day())return fail('Unknown challenge.');
@@ -69,7 +71,7 @@ async function api(request,env,url){
     if(request.headers.get('Origin')!==url.origin)return fail('Request origin does not match.',403);
     if(request.headers.get('Content-Type')?.split(';')[0]?.trim()!=='application/json')return fail('Expected JSON.',415);
   }
-  const limiter=path.includes('/auth/')||path.includes('/passkey/')?env.LOGIN_LIMIT:verb==='GET'?env.READ_LIMIT:env.SUBMIT_LIMIT;
+  const limiter=path.includes('/auth/')||path.includes('/passkey/')||path.startsWith('/api/password/')?env.LOGIN_LIMIT:verb==='GET'?env.READ_LIMIT:env.SUBMIT_LIMIT;
   if(limiter&&!(await limiter.limit({key:ip})).success)return fail('Too many requests. Please try again in a minute.',429);
   if(path.startsWith('/api/auth/')||path==='/api/logout')return oauth(request,env);
   const db=env.DB;
@@ -79,6 +81,11 @@ async function api(request,env,url){
     return body?passkeys(request,env,path,body):fail('Invalid passkey request.');
   }
   const user=await currentUser(request,env);
+  if(path.startsWith('/api/password/')){
+    if(verb!=='POST')return fail('Use POST.',405);
+    const body=await readBody(request,32768);
+    return body?passwordApi(request,env,path.slice('/api/password/'.length),body,user):fail('Invalid sign-in data.');
+  }
   if(verb==='GET'){
     if(path==='/api/me')return profile(db,user,env);
     if(path==='/api/leaderboard')return rankings(db,url.searchParams.get('key'),user);

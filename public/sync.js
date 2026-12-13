@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  let hooks,user=null,providers=[],busy=0,online=true,error='',wonDays=[],offset=0;
+  let hooks,user=null,providers=[],passwords=false,busy=0,online=true,error='',wonDays=[],offset=0;
   const redirect=new URLSearchParams(location.search);
   const day=()=>new Date(Date.now()+offset).toISOString().slice(0,10);
   const read=k=>{try{return JSON.parse(localStorage.getItem(k))||{}}catch{return {}}};
@@ -35,7 +35,7 @@
     return Object.keys(guest).filter(k=>allowed(k)&&runs[k]&&guest[k]?.[0]?.score>(hooks.records()[k]?.[0]?.score??-1)).map(k=>[k,runs[k]])
   }
   function state(){
-    return {user,providers,busy:busy>0,online,error,guestCount:guestRuns().length,stats:stats(hooks?.records()||{})}
+    return {user,providers,passwords,busy:busy>0,online,error,guestCount:guestRuns().length,stats:stats(hooks?.records()||{})}
   }
   async function api(path,body){
     let res;
@@ -73,7 +73,7 @@
   }
   async function load(){
     const info=await api('me');
-    providers=info.providers;enableAnalytics(info.analytics);
+    providers=info.providers;passwords=!!info.passwords;enableAnalytics(info.analytics);
     if(info.today!==day())offset=Date.parse(info.today)-Date.parse(new Date().toISOString().slice(0,10));
     changeUser(info.user);
     if(!user)return;
@@ -110,6 +110,33 @@
       await api('passkey/verify',{kind,response});await load()
     })
   }
+  async function password(action,fields){
+    return track(async()=>{
+      const account=user?.id;
+      const login=(fields.login||user?.login||'').trim().toLowerCase();
+      if(!/^[a-z0-9_-]{3,24}$/.test(login))throw new Error('Enter a valid sign-in username.');
+      const data={account,login};
+      if(action==='add'){
+        const optionsJSON=await api('passkey/options',{kind:'login'});
+        try{data.passkey=await Passkeys.startAuthentication({optionsJSON})}
+        catch{throw new Error('Confirm your existing passkey to add a password.')}
+      }
+      const {salt}=await api('password/options',{login});
+      async function derive(password){
+        const value=String(password||'').normalize('NFC');
+        if([...value].length<15||[...value].length>128||!value.trim())throw new Error('Use a password of 15–128 characters.');
+        const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(value),'PBKDF2',false,['deriveBits']);
+        const bits=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',iterations:600000,salt:Uint8Array.from(atob(salt),c=>c.charCodeAt(0))},base,256);
+        return btoa(String.fromCharCode(...new Uint8Array(bits)))
+      }
+      if(action!=='rotate')data.secret=await derive(fields.password);
+      if(action==='change'||action==='rotate')data.current=await derive(fields.current);
+      if(action==='recover')data.code=fields.code;
+      const result=await api('password/'+action,data);
+      try{await load()}catch{error='Sign-in updated. Reconnect to sync your profile.'}
+      return result
+    })
+  }
   async function logout(){
     return track(async()=>{await api('logout',{});changeUser(null)})
   }
@@ -122,7 +149,7 @@
     })
   }
   async function rename(name){
-    return track(async()=>{user=(await api('name',{account:user.id,name})).user})
+    return track(async()=>{user={...user,...(await api('name',{account:user.id,name})).user}})
   }
   async function importGuest(){
     const id=user.id;
@@ -140,5 +167,5 @@
     addEventListener('online',()=>retry().catch(()=>{}));
     addEventListener('offline',()=>{online=false;refresh()});
   }
-  globalThis.P99Sync={init,state,finished,day,retry,passkey,rename,importGuest,ranks,logout,removeAccount};
+  globalThis.P99Sync={init,state,finished,day,retry,passkey,password,rename,importGuest,ranks,logout,removeAccount};
 })();

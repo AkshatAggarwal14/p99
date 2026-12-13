@@ -155,3 +155,86 @@
   .pc-board-results .pc-me small { display:none }
   .pc-board-results .pc-me th span { max-width:100% }
 }
+
+/* Credential forms reuse the same dialog and primary actions as gameplay. */
+.pc-auth .pc-ways {
+  display:grid; grid-template-columns:minmax(0,1.24fr) minmax(0,1fr);
+}
+.pc-auth .pc-ways button { padding-inline:8px; gap:6px }
+.pc-auth .pc-other { margin-top:8px }
+.pc-text-action {
+  display:flex; color:var(--accent); font-size:13px; font-weight:580;
+  padding:9px 0 3px; margin-top:5px; min-height:32px
+}
+.pc-auth>.pc-text-action,.pc-password-form>.pc-text-action { margin-inline:auto }
+.pc-credentials { margin-top:15px }
+.pc-credentials>div:first-child {
+  display:flex; justify-content:space-between; gap:5px 10px; align-items:baseline;
+  color:var(--soft); font-size:13px; flex-wrap:wrap
+}
+.pc-login-name { color:var(--fg); font:560 13px var(--mono); overflow-wrap:anywhere }
+.pc-credentials .pc-options { margin-top:10px }
+.pc-credentials .secondary { font-size:13px; padding-inline:12px }
+.pc-password-form .pc-back { padding-top:2px; margin-bottom:8px }
+.pc-password-form p,.pc-issued p {
+  color:#b6c1d5; font-size:13px; line-height:1.54; overflow-wrap:anywhere
+}
+.pc-password-form label {
+  display:block; font-size:13px; font-weight:600; margin:16px 0 7px;
+}
+.pc-password-form input:not([hidden]) {
+  width:100%; padding:10px 12px; height:43px; font-size:16px; line-height:1.4;
+  color:var(--fg); caret-color:var(--accent);
+}
+.pc-password-form input[aria-invalid=true] { border-color:var(--red); outline-color:var(--red) }
+.pc-password-form input:disabled { opacity:.7 }
+.pc-password-form small {
+  display:block; margin-top:6px; font-size:12.5px; line-height:1.45; color:var(--soft)
+}
+.pc-password-form .pc-message { margin:0 0 13px; color:var(--green) }
+.pc-reveal {
+  display:flex; justify-content:space-between; flex-wrap:wrap;
+  align-items:center; gap:0 11px; margin:6px 0 11px
+}
+.pc-reveal button { font-size:12.5px; min-height:36px; margin:0; padding:4px 0 }
+.pc-reveal [aria-pressed] { gap:7px; color:var(--soft) }
+.pc-reveal [aria-pressed] span {
+  display:grid; place-items:center; height:16px; width:16px;
+  background:#101620; border:1px solid #536483; border-radius:4px; color:transparent
+}
+.pc-reveal [aria-pressed=true] span {
+  background:var(--accent); border-color:var(--accent); color:#21150e
+}
+.pc-reveal [aria-pressed=true] svg { stroke-width:3px }
+#pcSubmit { width:100%; height:43px }
+.pc-issued strong { color:var(--fg) }
+.pc-issued .pc-once { margin-top:8px; color:var(--gold) }
+#pcCodes {
+  display:grid; background:#101620; border:1px solid #354156; border-radius:9px;
+  margin:16px 0; padding:5px 11px; user-select:text; -webkit-user-select:text
+}
+#pcCodes code {
+  padding:10px 0; text-align:center; color:#e2eaf9;
+  font:520 clamp(11px,3vw,14px)/1.45 var(--mono); overflow-wrap:anywhere; user-select:all
+}
+#pcCodes code+code { border-top:1px solid #293347 }
+.pc-issued .pc-options { margin-top:0 }
+.pc-issued .pc-options button { flex:1 }
+@media(max-width:435px) {
+  .pc-auth .pc-ways { grid-template-columns:minmax(0,1fr) minmax(0,.83fr) }
+  .pc-auth .pc-ways button { font-size:12px; padding-inline:3px }
+  .pc-auth .pc-ways .icon { width:14px; height:14px }
+  .pc-credentials .pc-options button { padding-inline:7px; font-size:12.5px }
+  #pcCodes { padding-inline:6px }
+  #pcCodes code { padding:11px 0; font-size:3.06vw }
+  .pc-password-form label { margin-top:13px }
+  .pc-reveal button { font-size:12px }
+}
+@media(max-width:390px) {
+  .pc-auth .pc-ways { grid-template-columns:1fr 1fr }
+  .pc-auth .pc-ways .icon { display:none }
+  .pc-auth .pc-ways button { white-space:normal; line-height:1.25; height:auto; padding:6px }
+  .pc-credentials .pc-options { gap:6px }
+  .pc-issued .pc-options { display:grid; grid-template-columns:1.3fr 1fr }
+  .pc-issued .pc-options button { padding-inline:5px }
+}

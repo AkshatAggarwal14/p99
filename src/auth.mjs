@@ -72,16 +72,20 @@ export async function currentUser(request, env) {
     .bind(await hash(token), Date.now()).first();
 }
 
-export async function createSession(request, env, userId) {
+export async function createSession(request, env, userId, version=null) {
   if (!validOrigin(new URL(request.url), env)) throw new Error('Invalid session origin');
   const old = readCookie(request, SESSION), token = random(), now = Date.now();
   const ops = [
     env.DB.prepare('DELETE FROM sessions WHERE expires<=?').bind(now),
-    env.DB.prepare('INSERT INTO sessions(hash,user_id,expires) VALUES(?,?,?)')
+    // Never issue a fresh session for a password superseded during this request.
+    version ? env.DB.prepare('INSERT INTO sessions(hash,user_id,expires) SELECT ?,user_id,? FROM password_logins WHERE user_id=? AND version=?')
+      .bind(await hash(token), now + SESSION_TTL * 1000, userId, version)
+      : env.DB.prepare('INSERT INTO sessions(hash,user_id,expires) VALUES(?,?,?)')
       .bind(await hash(token), userId, now + SESSION_TTL * 1000),
   ];
   if (old) ops.push(env.DB.prepare('DELETE FROM sessions WHERE hash=?').bind(await hash(old)));
-  await env.DB.batch(ops);
+  const [,added]=await env.DB.batch(ops);
+  if(version && !added.meta.changes)return null;
   return cookie(SESSION, token, SESSION_TTL);
 }
 
