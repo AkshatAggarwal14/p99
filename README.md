@@ -23,6 +23,7 @@ A second counts as healthy when the error rate and P99 latency both meet the mis
 
 Play as a guest to keep results in this browser. Sign in to sync personal bests and join the global rankings. Your leaderboard nickname is separate from the username you sign in with.
 
+- **Continue with GitHub** is live on the hosted game. P99 uses your public GitHub account ID to find your player. It does not request private repository access. If you already have a password or passkey profile, signing in with GitHub creates a separate player. Use the same method each time to keep your scores together.
 - **Passkey** lets you sign in through your device or password manager. To use a password on the same profile, sign in with your passkey first and choose **Add a password**. Confirm your passkey when prompted.
 - **Create account** under Sign in gives you a username and password profile when password sign-in is enabled. Choose a username of 3–24 letters, numbers, underscores or hyphens and a password of 15–128 characters.
 - **Save the five recovery codes** somewhere private. They appear once. If you forget the password, use your username and one code to reset it. Resetting or changing a password or replacing codes invalidates every previous code and signs out other sessions. There is no email reset.

@@ -7,9 +7,9 @@ const settings = {
     issuer: 'https://accounts.google.com',
   },
   github: {
+    issuer: 'https://github.com/login/oauth',
     authorize: 'https://github.com/login/oauth/authorize',
     token: 'https://github.com/login/oauth/access_token',
-    issuer: 'https://github.com',
   },
 };
 const SESSION = '__Host-p99-session', LOGIN = '__Host-p99-oauth';
@@ -124,7 +124,9 @@ async function begin(env, provider, redirectURI) {
 }
 
 async function fetchJSON(url, init = {}) {
-  const response = await fetch(url, {...init, redirect:'error', signal:AbortSignal.timeout(10000)});
+  // Workers at the pinned compatibility date support manual redirects.
+  // Reject every non-2xx response before parsing or forwarding credentials.
+  const response = await fetch(url, {...init, redirect:'manual', signal:AbortSignal.timeout(10000)});
   if (!response.ok) throw new Error('Provider unavailable');
   const data = await response.json();
   if (!data || data.error) throw new Error('Provider rejected request');

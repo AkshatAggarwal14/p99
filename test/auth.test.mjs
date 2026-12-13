@@ -93,13 +93,13 @@ test('GitHub uses PKCE, a numeric subject and a fresh handle, ignoring login and
   const flow = await begin(env);
   assert.equal(flow.q.has('scope'),false);
   remote.responses.push({access_token:'throwaway'}, {id:12345,login:'PrivateName',email:'fake@example.test'});
-  const first = await flow.finish();
+  const first = await flow.finish('&code=sample&iss=https%3A%2F%2Fgithub.com%2Flogin%2Foauth');
   assert.equal(location(first),'/?signedin=1');
   cookieChecks(set(first,login),login,0);
   cookieChecks(set(first,session),session,14*86400);
   const token = remote.calls[0], params = new URLSearchParams(token.options.body);
   assert.equal(token.url,'https://github.com/login/oauth/access_token');
-  assert.equal(token.options.redirect,'error');
+  assert.equal(token.options.redirect,'manual');
   assert.equal(params.get('client_secret'),env.GITHUB_CLIENT_SECRET);
   assert.equal(params.get('code'),'sample');
   assert.equal(params.get('redirect_uri'),flow.q.get('redirect_uri'));
@@ -135,7 +135,7 @@ test('state is provider-specific, browser-bound, single use and expires', async 
   const expired = await begin(env);
   sql.exec('UPDATE oauth_states SET expires=0');
   assert.equal(location(await expired.finish()),'/?auth_error=state');
-  for (const suffix of ['', '&code=a&code=b','&code=x&iss=https://other.example']) {
+  for (const suffix of ['', '&code=a&code=b','&code=x&iss=https://other.example','&code=x&iss=https://github.com/login/oauth&iss=https://github.com/login/oauth']) {
     const attempt = await begin(env);
     assert.equal(location(await attempt.finish(suffix)),'/?auth_error=provider');
   }
@@ -150,6 +150,21 @@ test('a simultaneous duplicate callback only attempts one token exchange', async
   const results = await Promise.all([f.finish(),f.finish()]);
   assert.deepEqual(results.map(location).sort(),['/?auth_error=state','/?signedin=1']);
   assert.equal(remote.calls.length,2);
+});
+
+test('provider redirects are rejected at both token and identity endpoints', async t => {
+  const {env,remote,sql}=setup(t);
+  for (const first of [[], [{access_token:'test-token'}]]) {
+    const flow=await begin(env);
+    const start=remote.calls.length;
+    remote.responses.push(...first,Response.redirect('https://other.example/',307));
+    const result=await flow.finish();
+    assert.equal(location(result),'/?auth_error=provider');
+    assert.equal(set(result,session),undefined);
+    assert.equal(remote.calls.length-start,first.length+1);
+    for(const call of remote.calls.slice(start))assert.equal(call.options.redirect,'manual');
+  }
+  assert.equal(sql.prepare('SELECT count(*) n FROM users').get().n,0);
 });
 
 test('bad provider responses fail closed and never reflect error details', async t => {
